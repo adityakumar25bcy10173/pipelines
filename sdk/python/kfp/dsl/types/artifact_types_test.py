@@ -170,5 +170,43 @@ class TestConvertLocalPathToRemotePath(parameterized.TestCase):
         self.assertEqual(actual, expected)
 
 
+
+
+class TestModelOCIPath(unittest.TestCase):
+    def test_oci_uris_with_colliding_paths_are_distinct(self):
+        underscore_model = artifact_types.Model(
+            uri='oci://quay.io/org/my_model:latest'
+        )
+        nested_model = artifact_types.Model(
+            uri='oci://quay.io/org/my/model:latest'
+        )
+
+        self.assertEqual(
+            '/oci/quay.io_org_my%5Fmodel:latest/models',
+            underscore_model.path,
+        )
+        self.assertEqual(
+            '/oci/quay.io_org_my_model:latest/models',
+            nested_model.path,
+        )
+        self.assertNotEqual(underscore_model.path, nested_model.path)
+
+    def test_oci_paths_with_adjacent_underscores_and_slashes(self):
+        uris = [
+            'oci://quay.io/org/a_/b:latest',
+            'oci://quay.io/org/a/_b:latest',
+            'oci://quay.io/org/a%_b/c:latest',
+        ]
+        models = [artifact_types.Model(uri=uri) for uri in uris]
+        paths = [model.path for model in models]
+
+        self.assertEqual(len(paths), len(set(paths)))
+        for model in models:
+            self.assertEqual(
+                model.uri,
+                artifact_types.convert_local_path_to_remote_path(model.path),
+            )
+
+
 if __name__ == '__main__':
     unittest.main()
